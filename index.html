@@ -1,0 +1,579 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Clinic Daybook</title>
+<meta name="claude:search" content="A phone-first clinic management app for testing: book appointments, keep patient notes, send invoices to paid, and manage staff and services. Works with made-up sample data on iPhone and iPad.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+:root{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}body{margin:0}[hidden]{display:none!important}
+/* Layout: one column, date strip + time ledger, fixed bottom tabs, bottom-sheet forms */
+:root{--bg:#f3f6f5;--card:#ffffff;--fg:#14231f;--mut:#5b6d68;--line:#d8e1de;--acc:#0b6e5f;--accfg:#ffffff;--soft:#e2efec;--warn:#9a5b00;--bad:#a8323e;--ok:#24703a;
+--f:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;--d:ui-rounded,"SF Pro Rounded",-apple-system,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1614;--card:#17221f;--fg:#e6efec;--mut:#9aaca7;--line:#2a3a36;--acc:#4cc2ab;--accfg:#05211c;--soft:#1d332e;--warn:#e3a84f;--bad:#f08a93;--ok:#7fcf91;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1614;--card:#17221f;--fg:#e6efec;--mut:#9aaca7;--line:#2a3a36;--acc:#4cc2ab;--accfg:#05211c;--soft:#1d332e;--warn:#e3a84f;--bad:#f08a93;--ok:#7fcf91;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:16px/1.4 var(--f);-webkit-tap-highlight-color:transparent}
+.wrap{max-width:680px;margin:0 auto;padding-left:16px;padding-right:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:8px 110px}
+claude-header{display:flex;align-items:center;gap:8px;height:36px}
+claude-header b{font-family:var(--d);flex:1;font-size:14px;color:var(--mut)}
+h1{font:700 28px/1.2 var(--d);margin:12px 0}
+h2{font:700 17px var(--d);margin:20px 0 8px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 14px;cursor:pointer}
+button.pri{background:var(--acc);color:var(--accfg);border-color:var(--acc);font-weight:600}
+button.danger{color:var(--bad)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+input,select,textarea{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px;min-width:0}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>.grow{flex:1;min-width:0}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.days button{padding:4px 0;min-height:56px;font-size:12px;line-height:1.3}
+.days button b{display:block;font-size:18px}
+.days button[aria-pressed=true]{background:var(--acc);color:var(--accfg);border-color:var(--acc)}
+.list{display:flex;flex-direction:column;gap:8px}
+.item{display:flex;gap:12px;text-align:left;width:100%;align-items:flex-start;padding:12px}
+.item .t{width:52px;flex:none;font-weight:700;font-variant-numeric:tabular-nums}
+.item .m{flex:1;min-width:0;overflow-wrap:anywhere}
+.sub{font-size:13px;color:var(--mut);display:block}
+.pill{font-size:12px;border-radius:99px;padding:2px 8px;background:var(--soft);white-space:nowrap;flex:none}
+.pill.ok{color:var(--ok)}.pill.warn{color:var(--warn)}.pill.bad{color:var(--bad)}
+.empty{border:1px dashed var(--line);border-radius:12px;padding:20px;text-align:center;color:var(--mut)}
+.stat{font:700 30px var(--d);font-variant-numeric:tabular-nums}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding:4px env(safe-area-inset-right,0px) calc(4px + env(safe-area-inset-bottom,0px)) env(safe-area-inset-left,0px);z-index:5}
+nav button{border:0;background:none;font-size:12px;color:var(--mut);padding:6px 0;min-height:50px}
+nav button[aria-current=page]{color:var(--acc);font-weight:700;background:var(--soft)}
+.scrim{position:fixed;top:0;right:0;bottom:0;left:0;background:#0008;display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.sheet{background:var(--card);width:100%;max-width:680px;max-height:88%;overflow:auto;border-radius:18px 18px 0 0;padding:16px max(16px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.sheet h2{margin-top:0}
+.err{color:var(--bad);margin:8px 0 0}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(80px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:99px;z-index:30;max-width:90%;text-align:center}
+.note{background:var(--soft);border-radius:10px;padding:10px 12px;font-size:14px;margin:8px 0}
+.check{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line)}
+.check b{width:22px;flex:none;color:var(--ok)}
+</style>
+
+<script>window.onerror=function(m,u,l){var v=document.getElementById("view");if(v)v.textContent="App error, line "+l+": "+m;};</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+</head>
+<body>
+<div class="wrap">
+<claude-header><b>Clinic Daybook</b></claude-header>
+<div id="status" class="note" hidden></div>
+<main id="view"><div class="empty">Opening…</div></main>
+</div>
+<nav id="nav" aria-label="Sections"></nav>
+<div id="modal"></div>
+<div id="toast" role="status" hidden></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v != null ? v : "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const uid = (p) => p + "_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const iso = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+const addDays = (s, n) => {
+  const d = /* @__PURE__ */ new Date(s + "T12:00");
+  d.setDate(d.getDate() + n);
+  return iso(d);
+};
+const fmtDay = (s, o) => (/* @__PURE__ */ new Date(s + "T12:00")).toLocaleDateString("en-CA", o || { weekday: "long", month: "short", day: "numeric" });
+const money = (c) => "$" + (c / 100).toFixed(2);
+const mins = (t) => {
+  const [h, m] = t.split(":").map(Number);
+  return h * 60 + m;
+};
+const overlaps = (a, b) => a.date === b.date && mins(a.time) < mins(b.time) + b.duration && mins(b.time) < mins(a.time) + a.duration;
+let data = {}, db = null, ready = false, tab = "schedule", day = iso(/* @__PURE__ */ new Date()), query = "", showDone = false, toastT;
+const all = (k) => Object.values(data).filter((r) => r.kind === k);
+const get = (id) => data[id];
+const pname = (id) => {
+  var _a;
+  return ((_a = get(id)) == null ? void 0 : _a.name) || "Removed";
+};
+function toast(m) {
+  const t = $("#toast");
+  t.textContent = m;
+  t.hidden = false;
+  clearTimeout(toastT);
+  toastT = setTimeout(() => t.hidden = true, 2600);
+}
+function status(m) {
+  const s = $("#status");
+  s.textContent = m || "";
+  s.hidden = !m;
+}
+function saveLocal() {
+}
+const queue = {};
+function write(id, rec) {
+  if (rec) data[id] = rec;
+  else delete data[id];
+  saveLocal();
+  render();
+  if (!db) return;
+  queue[id] = (queue[id] || Promise.resolve()).then(() => {
+    const r = db.doc("records/" + id);
+    return rec ? r.set(rec) : r.delete();
+  }).catch(() => status("A change did not save. Check your connection, then make the change again."));
+}
+const put = (r) => write(r.id, r);
+function mark(step) {
+  const t = get("meta_tests") || { id: "meta_tests", kind: "meta", done: {} };
+  if (t.done[step]) return;
+  put({ ...t, done: { ...t.done, [step]: true } });
+}
+function sample() {
+  const t = iso(/* @__PURE__ */ new Date());
+  const rows = [
+    { id: "st_1", kind: "staff", name: "Alex Tremblay", role: "Physiotherapist" },
+    { id: "st_2", kind: "staff", name: "Sam Okafor", role: "Massage therapist" },
+    { id: "sv_1", kind: "service", name: "Initial assessment", duration: 60, price: 12e3 },
+    { id: "sv_2", kind: "service", name: "Follow-up visit", duration: 30, price: 8e3 },
+    { id: "sv_3", kind: "service", name: "Massage therapy", duration: 60, price: 11e3 },
+    { id: "pt_1", kind: "patient", name: "Test Patient Maple", phone: "555-0101", email: "maple@example.com", notes: [{ date: addDays(t, -7), text: "Sample note: right shoulder stiffness. Home exercises given." }] },
+    { id: "pt_2", kind: "patient", name: "Test Patient Birch", phone: "555-0102", email: "birch@example.com", notes: [] },
+    { id: "pt_3", kind: "patient", name: "Test Patient Cedar", phone: "555-0103", email: "", notes: [] }
+  ];
+  const a = (id, pt, st, sv, d, time, s) => {
+    const v = rows.find((r) => r.id === sv);
+    rows.push({ id, kind: "appt", patient: pt, staff: st, service: sv, date: d, time, duration: v.duration, price: v.price, status: s || "Booked" });
+  };
+  a("ap_1", "pt_1", "st_1", "sv_2", t, "09:00", "Arrived");
+  a("ap_2", "pt_2", "st_2", "sv_3", t, "10:30");
+  a("ap_3", "pt_3", "st_1", "sv_1", t, "13:00");
+  a("ap_4", "pt_1", "st_2", "sv_3", addDays(t, 1), "11:00");
+  rows.push({ id: "in_1", kind: "invoice", number: 1001, patient: "pt_2", desc: "Follow-up visit", amount: 8e3, date: addDays(t, -3), paid: false });
+  rows.forEach(put);
+  day = t;
+  toast("Sample clinic loaded");
+}
+const TABS = [["schedule", "Schedule"], ["patients", "Patients"], ["billing", "Billing"], ["clinic", "Clinic"], ["test", "Test"]];
+const pillFor = (s) => '<span class="pill '.concat(s === "Done" ? "ok" : s === "Cancelled" || s === "No-show" ? "bad" : s === "Arrived" ? "warn" : "", '">').concat(esc(s), "</span>");
+function apptRow(a, withDate) {
+  var _a;
+  return '<button class="item" data-act="appt" data-id="'.concat(esc(a.id), '"><span class="t">').concat(esc(a.time), '</span><span class="m">').concat(esc(pname(a.patient)), '<span class="sub">').concat(withDate ? esc(fmtDay(a.date)) + " \xB7 " : "").concat(esc(((_a = get(a.service)) == null ? void 0 : _a.name) || "Service"), " \xB7 ").concat(a.duration, " min \xB7 ").concat(esc(pname(a.staff)), "</span></span>").concat(pillFor(a.status), "</button>");
+}
+const byWhen = (a, b) => (a.date + a.time).localeCompare(b.date + b.time);
+const views = {
+  schedule() {
+    const dow = (/* @__PURE__ */ new Date(day + "T12:00")).getDay(), start2 = addDays(day, -((dow + 6) % 7));
+    let strip = "";
+    for (let i = 0; i < 7; i++) {
+      const d = addDays(start2, i), n = all("appt").filter((a) => a.date === d && a.status !== "Cancelled").length;
+      strip += '<button data-act="day" data-id="'.concat(d, '" aria-pressed="').concat(d === day, '" aria-label="').concat(esc(fmtDay(d)), ", ").concat(n, ' booked">').concat(fmtDay(d, { weekday: "narrow" }), "<b>").concat(+d.slice(8), "</b>").concat(n ? "\u2022" : "&nbsp;", "</button>");
+    }
+    const list = all("appt").filter((a) => a.date === day).sort(byWhen);
+    return "<h1>".concat(esc(fmtDay(day)), '</h1><div class="days">').concat(strip, '</div>\n  <div class="row" style="margin:10px 0"><button data-act="week" data-id="-7" aria-label="Previous week">\u2039</button><button data-act="today">Today</button><button data-act="week" data-id="7" aria-label="Next week">\u203A</button><span class="grow"></span><button class="pri" data-act="newAppt">Book</button></div>\n  <div class="list">').concat(list.map((a) => apptRow(a)).join("") || '<div class="empty">Nothing booked this day. Tap Book to add an appointment.</div>', "</div>");
+  },
+  patients() {
+    const q = query.toLowerCase();
+    const list = all("patient").filter((p) => (p.name + " " + p.phone + " " + p.email).toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name));
+    return '<h1>Patients</h1><div class="row"><input class="grow" id="q" type="search" placeholder="Search name, phone or email" aria-label="Search patients" value="'.concat(esc(query), '"><button class="pri" data-act="newPatient">Add</button></div>\n  <div class="list" id="plist" style="margin-top:10px">').concat(list.map((p) => '<button class="item" data-act="patient" data-id="'.concat(esc(p.id), '"><span class="m">').concat(esc(p.name), '<span class="sub">').concat(esc(p.phone || p.email || "No contact details"), "</span></span></button>")).join("") || '<div class="empty">No patients found.</div>', "</div>");
+  },
+  billing() {
+    const inv = all("invoice").sort((a, b) => b.number - a.number), owing = inv.filter((i) => !i.paid).reduce((s, i) => s + i.amount, 0), got = inv.filter((i) => i.paid).reduce((s, i) => s + i.amount, 0);
+    return '<h1>Billing</h1><div class="row"><div class="grow"><span class="sub">Outstanding</span><span class="stat">'.concat(money(owing), '</span></div><div class="grow"><span class="sub">Collected</span><span class="stat">').concat(money(got), '</span></div></div>\n  <h2>Invoices</h2><div class="list">').concat(inv.map((i) => '<button class="item" data-act="invoice" data-id="'.concat(esc(i.id), '"><span class="m">#').concat(i.number, " ").concat(esc(pname(i.patient)), '<span class="sub">').concat(esc(i.desc), " \xB7 ").concat(esc(fmtDay(i.date, { month: "short", day: "numeric" })), " \xB7 ").concat(money(i.amount), '</span></span><span class="pill ').concat(i.paid ? "ok" : "warn", '">').concat(i.paid ? "Paid" : "Unpaid", "</span></button>")).join("") || '<div class="empty">Invoices appear here when you finish an appointment.</div>', '</div>\n  <p class="sub">Amounts are before tax. No real payments are taken.</p>');
+  },
+  clinic() {
+    const sec = (title, kind, act, line) => '<div class="row"><h2 class="grow">'.concat(title, '</h2><button data-act="').concat(act, '">Add</button></div><div class="list">').concat(all(kind).sort((a, b) => a.name.localeCompare(b.name)).map((r) => '<button class="item" data-act="'.concat(act, '" data-id="').concat(esc(r.id), '"><span class="m">').concat(esc(r.name), '<span class="sub">').concat(esc(line(r)), "</span></span></button>")).join("") || '<div class="empty">None yet.</div>', "</div>");
+    return "<h1>Clinic</h1>".concat(sec("Staff", "staff", "staffForm", (r) => r.role)).concat(sec("Services", "service", "serviceForm", (r) => r.duration + " min \xB7 " + money(r.price)), "\n  ").concat(me && me.role === "admin" ? usersSection() : "", '<h2>My account</h2><p class="sub">Signed in as ').concat(esc(me ? me.username : ""), '</p><div class="row"><button data-act="myPassword">Change password</button><button data-act="signOut">Sign out</button></div><h2>Test data</h2><div class="row"><button data-act="sample">Load sample clinic</button>').concat(me && me.role === "admin" ? '<button class="danger" data-act="wipe">Erase everything</button>' : "", "</div>");
+  },
+  test() {
+    var _a;
+    const done = ((_a = get("meta_tests")) == null ? void 0 : _a.done) || {};
+    const steps = [["book", "Book an appointment (Schedule, then Book)"], ["clash", "Try to double-book one practitioner at the same time"], ["patient", "Add a patient"], ["note", "Add a chart note to a patient"], ["invoice", "Finish an appointment and create its invoice"], ["paid", "Mark an invoice paid"], ["service", "Add or edit a service"], ["reload", "Close this page, reopen it, and find your changes still there"]];
+    const n = steps.filter((s) => done[s[0]]).length;
+    return "<h1>Test run</h1><p>".concat(n, " of ").concat(steps.length, " checked. Steps tick themselves as you do them.</p>\n  ").concat(steps.map(([k, t]) => '<div class="check"><b>'.concat(done[k] ? "\u2713" : "\u25CB", '</b><span class="grow">').concat(t).concat(k === "reload" && !done[k] ? '<br><button data-act="confirmReload">My changes were still there</button>' : "", "</span></div>")).join(""), '\n  <div class="row" style="margin-top:12px"><button data-act="resetTests">Start the checklist over</button></div>');
+  }
+};
+function render() {
+  var _a;
+  $("#nav").innerHTML = TABS.map(([k, l]) => '<button data-act="tab" data-id="'.concat(k, '" ').concat(k === tab ? 'aria-current="page"' : "", ">").concat(l, "</button>")).join("");
+  if (!ready) return;
+  const focus = ((_a = document.activeElement) == null ? void 0 : _a.id) === "q";
+  const setup = !all("staff").length && !all("patient").length && tab !== "test" ? '<div class="empty" style="margin-bottom:12px"><p>Your clinic is empty. Start with made-up patients, staff and services.</p><button class="pri" data-act="sample">Load sample clinic</button></div>' : "";
+  $("#view").innerHTML = setup + views[tab]();
+  if (focus) {
+    const q = $("#q");
+    q.focus();
+    q.setSelectionRange(q.value.length, q.value.length);
+  }
+}
+const close = () => $("#modal").innerHTML = "";
+function sheet(title, body, actions) {
+  $("#modal").innerHTML = '<div class="scrim" data-act="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-label="'.concat(esc(title), '"><h2>').concat(esc(title), "</h2>").concat(body, '<p class="err" id="err" hidden></p><div class="row" style="margin-top:14px">').concat(actions, '<button data-act="close">Close</button></div></div></div>');
+}
+const err = (m) => {
+  const e = $("#err");
+  e.textContent = m;
+  e.hidden = false;
+};
+const field = (id, label, val2, type = "text", extra = "") => '<label for="'.concat(id, '">').concat(label, '</label><input id="').concat(id, '" type="').concat(type, '" value="').concat(esc(val2), '" ').concat(extra, ">");
+const select = (id, label, opts, val2) => '<label for="'.concat(id, '">').concat(label, '</label><select id="').concat(id, '">').concat(opts.map(([v, t]) => '<option value="'.concat(esc(v), '" ').concat(v === val2 ? "selected" : "", ">").concat(esc(t), "</option>")).join(""), "</select>");
+const val = (id) => $("#" + id).value.trim();
+const save = (act, id, label) => '<button class="pri" data-act="'.concat(act, '" data-id="').concat(esc(id || ""), '">').concat(label || "Save", "</button>");
+function apptForm(id) {
+  const a = get(id), opt = (k) => all(k).map((r) => [r.id, r.name]);
+  if (!all("patient").length || !all("staff").length || !all("service").length) {
+    toast("Add a patient, a staff member and a service first");
+    return;
+  }
+  const invoiced = a && all("invoice").some((i) => i.appt === id);
+  sheet(
+    a ? "Appointment" : "Book appointment",
+    select("fp", "Patient", opt("patient"), a == null ? void 0 : a.patient) + select("fs", "Practitioner", opt("staff"), a == null ? void 0 : a.staff) + select("fv", "Service", opt("service"), a == null ? void 0 : a.service) + field("fd", "Date", (a == null ? void 0 : a.date) || day, "date") + field("ft", "Start time", (a == null ? void 0 : a.time) || "09:00", "time") + (a ? select("fx", "Status", ["Booked", "Arrived", "Done", "No-show", "Cancelled"].map((s) => [s, s]), a.status) : ""),
+    save("saveAppt", id, a ? "Save" : "Book") + (a && !invoiced ? '<button data-act="finish" data-id="'.concat(esc(id), '">Finish and invoice</button>') : "") + (a ? '<button class="danger" data-act="del" data-id="'.concat(esc(id), '">Delete</button>') : "")
+  );
+}
+function saveAppt(id) {
+  const old = get(id), v = get(val("fv"));
+  const r = {
+    id: id || uid("ap"),
+    kind: "appt",
+    patient: val("fp"),
+    staff: val("fs"),
+    service: v.id,
+    date: val("fd"),
+    time: val("ft"),
+    duration: old && old.service === v.id ? old.duration : v.duration,
+    price: old && old.service === v.id ? old.price : v.price,
+    status: old ? val("fx") : "Booked"
+  };
+  if (!r.date || !r.time) {
+    err("Choose a date and a start time.");
+    return null;
+  }
+  const clash = r.status !== "Cancelled" && all("appt").find((o) => o.id !== r.id && o.status !== "Cancelled" && (o.staff === r.staff || o.patient === r.patient) && overlaps(r, o));
+  if (clash) {
+    err("".concat(pname(clash.staff === r.staff ? r.staff : r.patient), " is already booked at ").concat(clash.time, ". Choose another time."));
+    mark("clash");
+    return null;
+  }
+  put(r);
+  day = r.date;
+  mark("book");
+  return r;
+}
+function patientSheet(id) {
+  const p = get(id), appts = p ? all("appt").filter((a) => a.patient === id).sort(byWhen).reverse() : [];
+  sheet(
+    p ? p.name : "Add patient",
+    field("pn", "Name", (p == null ? void 0 : p.name) || "") + field("pp", "Phone", (p == null ? void 0 : p.phone) || "", "tel") + field("pe", "Email", (p == null ? void 0 : p.email) || "", "email") + (p ? '<h2 style="margin-top:18px">Chart notes</h2>'.concat((p.notes || []).map((n) => '<div class="note"><span class="sub">'.concat(esc(fmtDay(n.date)), "</span>").concat(esc(n.text), "</div>")).reverse().join("") || '<p class="sub">No notes yet.</p>', '<label for="nt">New note</label><textarea id="nt" rows="3"></textarea><button data-act="addNote" data-id="').concat(esc(id), '" style="margin-top:8px">Add note</button>\n    <h2 style="margin-top:18px">Appointments</h2><div class="list">').concat(appts.map((a) => apptRow(a, true)).join("") || '<p class="sub">None yet.</p>', "</div>") : ""),
+    save("savePatient", id) + (p ? '<button class="danger" data-act="del" data-id="'.concat(esc(id), '">Delete</button>') : "")
+  );
+}
+function invoiceSheet(id) {
+  const i = get(id), p = get(i.patient);
+  sheet(
+    "Invoice #" + i.number,
+    "<p>".concat(esc(pname(i.patient)), '<span class="sub">').concat(esc((p == null ? void 0 : p.email) || ""), "</span></p><p>").concat(esc(i.desc), '<br><span class="stat">').concat(money(i.amount), '</span><span class="sub">').concat(esc(fmtDay(i.date))).concat(i.paid ? " \xB7 Paid by " + esc(i.method) : "", "</span></p>").concat(i.paid ? "" : select("pm", "Payment method", ["Card", "Cash", "E-transfer", "Insurer"].map((s) => [s, s]))),
+    (i.paid ? '<button data-act="unpay" data-id="'.concat(esc(id), '">Mark unpaid</button>') : save("pay", id, "Mark paid")) + '<button class="danger" data-act="del" data-id="'.concat(esc(id), '">Delete</button>')
+  );
+}
+function staffForm(id) {
+  const s = get(id);
+  sheet(s ? "Edit staff" : "Add staff", field("sn", "Name", (s == null ? void 0 : s.name) || "") + field("sr", "Role", (s == null ? void 0 : s.role) || ""), save("saveStaff", id) + (s ? '<button class="danger" data-act="del" data-id="'.concat(esc(id), '">Delete</button>') : ""));
+}
+function serviceForm(id) {
+  const s = get(id);
+  sheet(s ? "Edit service" : "Add service", field("vn", "Name", (s == null ? void 0 : s.name) || "") + field("vd", "Minutes", (s == null ? void 0 : s.duration) || 30, "number", 'min="5" step="5" inputmode="numeric"') + field("vp", "Price ($)", s ? (s.price / 100).toFixed(2) : "", "number", 'min="0" step="0.01" inputmode="decimal"'), save("saveService", id) + (s ? '<button class="danger" data-act="del" data-id="'.concat(esc(id), '">Delete</button>') : ""));
+}
+function arm(btn, label) {
+  if (btn.dataset.armed) return true;
+  btn.dataset.armed = 1;
+  btn.textContent = label;
+  return false;
+}
+const acts = {
+  tab: (id) => {
+    tab = id;
+    close();
+    render();
+    scrollTo(0, 0);
+  },
+  day: (id) => {
+    day = id;
+    render();
+  },
+  week: (n) => {
+    day = addDays(day, +n);
+    render();
+  },
+  today: () => {
+    day = iso(/* @__PURE__ */ new Date());
+    render();
+  },
+  close,
+  sample: () => sample(),
+  newAppt: () => apptForm(),
+  appt: (id) => apptForm(id),
+  saveAppt: (id) => {
+    if (saveAppt(id)) {
+      close();
+      toast("Appointment saved");
+    }
+  },
+  finish: (id) => {
+    var _a;
+    const r = saveAppt(id);
+    if (!r) return;
+    put({ ...r, status: "Done" });
+    const num = Math.max(1e3, ...all("invoice").map((i) => i.number)) + 1;
+    put({ id: uid("in"), kind: "invoice", number: num, appt: r.id, patient: r.patient, desc: ((_a = get(r.service)) == null ? void 0 : _a.name) || "Service", amount: r.price, date: r.date, paid: false });
+    mark("invoice");
+    close();
+    toast("Invoice #" + num + " created");
+  },
+  newPatient: () => patientSheet(),
+  patient: (id) => patientSheet(id),
+  savePatient: (id) => {
+    var _a;
+    if (!val("pn")) return err("Enter the patient\u2019s name.");
+    put({ id: id || uid("pt"), kind: "patient", name: val("pn"), phone: val("pp"), email: val("pe"), notes: ((_a = get(id)) == null ? void 0 : _a.notes) || [] });
+    if (!id) mark("patient");
+    close();
+    toast("Patient saved");
+  },
+  addNote: (id) => {
+    const t = val("nt");
+    if (!t) return err("Type a note first.");
+    const p = get(id);
+    put({ ...p, notes: [...p.notes || [], { date: iso(/* @__PURE__ */ new Date()), text: t }] });
+    mark("note");
+    patientSheet(id);
+  },
+  invoice: (id) => invoiceSheet(id),
+  pay: (id) => {
+    put({ ...get(id), paid: true, method: val("pm") });
+    mark("paid");
+    close();
+    toast("Marked paid");
+  },
+  unpay: (id) => {
+    put({ ...get(id), paid: false, method: "" });
+    close();
+  },
+  staffForm: (id) => staffForm(id),
+  saveStaff: (id) => {
+    if (!val("sn")) return err("Enter a name.");
+    put({ id: id || uid("st"), kind: "staff", name: val("sn"), role: val("sr") });
+    close();
+  },
+  serviceForm: (id) => serviceForm(id),
+  saveService: (id) => {
+    const d = Math.round(+val("vd")), p = Math.round(+val("vp") * 100);
+    if (!val("vn") || !(d > 0) || val("vp") === "" || !(p >= 0)) return err("Enter a name, a length in minutes and a price.");
+    put({ id: id || uid("sv"), kind: "service", name: val("vn"), duration: d, price: p });
+    mark("service");
+    close();
+  },
+  del: (id, btn) => {
+    if (!arm(btn, "Tap again to delete")) return;
+    const r = get(id), used = r.kind === "patient" && all("appt").concat(all("invoice")).some((x) => x.patient === id) || r.kind === "staff" && all("appt").some((x) => x.staff === id) || r.kind === "service" && all("appt").some((x) => x.service === id);
+    if (used) return err("Appointments or invoices still use this. Delete those first.");
+    write(id, null);
+    close();
+    toast("Deleted");
+  },
+  wipe: (_, btn) => {
+    if (!arm(btn, "Tap again to erase all")) return;
+    Object.keys(data).forEach((k) => write(k, null));
+    toast("Erased");
+  },
+  confirmReload: () => mark("reload"),
+  resetTests: () => write("meta_tests", null)
+};
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-act]");
+  if (!b || !ready && b.dataset.act !== "tab") return;
+  if (b.dataset.act === "scrim") {
+    if (e.target === b) close();
+    return;
+  }
+  acts[b.dataset.act](b.dataset.id, b);
+});
+document.addEventListener("input", (e) => {
+  if (e.target.id === "q") {
+    query = e.target.value;
+    render();
+  }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") close();
+});
+let sb = null, me = null, users = [], channel = null;
+const DOMAIN = "@daybook.invalid";
+const view = () => document.getElementById("view");
+function fail(message) {
+  view().innerHTML = '<div class="empty">' + esc(message) + "</div>";
+}
+function showLogin(message) {
+  ready = false;
+  db = null;
+  me = null;
+  users = [];
+  data = {};
+  tab = "schedule";
+  query = "";
+  if (channel) {
+    sb.removeChannel(channel);
+    channel = null;
+  }
+  close();
+  status("");
+  document.getElementById("nav").hidden = true;
+  view().innerHTML = '<h1>Sign in</h1><form id="login">' + field("lu", "Username", "", "text", 'autocapitalize="none" autocorrect="off" autocomplete="username" required') + field("lp", "Password", "", "password", 'autocomplete="current-password" required') + '<p class="err" id="lerr" role="alert">' + esc(message || "") + '</p><button class="pri" style="width:100%;margin-top:12px">Sign in</button></form>';
+}
+document.addEventListener("submit", async (e) => {
+  if (e.target.id !== "login") return;
+  e.preventDefault();
+  const out = document.getElementById("lerr");
+  out.textContent = "Signing in\u2026";
+  const res = await sb.auth.signInWithPassword({ email: val("lu").toLowerCase() + DOMAIN, password: document.getElementById("lp").value });
+  if (res.error) out.textContent = res.error.status === 400 ? "Wrong username or password." : res.error.message;
+  else start(res.data.user);
+});
+async function fetchRecords() {
+  const next = {};
+  for (let from = 0; ; from += 1e3) {
+    const res = await sb.from("records").select("id,data").order("id").range(from, from + 999);
+    if (res.error) throw res.error;
+    res.data.forEach((r) => {
+      next[r.id] = r.data;
+    });
+    if (res.data.length < 1e3) return next;
+  }
+}
+let timer = null;
+function refresh() {
+  clearTimeout(timer);
+  timer = setTimeout(async () => {
+    if (!me) return;
+    try {
+      await Promise.all(Object.values(queue));
+      const next = await fetchRecords();
+      if (me) {
+        data = next;
+        render();
+      }
+    } catch (e) {
+      status("Could not refresh. Check your connection.");
+    }
+  }, 300);
+}
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) refresh();
+});
+const check = (res) => {
+  if (res.error) throw res.error;
+};
+const store = {
+  doc(path) {
+    const id = path.split("/")[1];
+    return {
+      set: async (rec) => check(await sb.from("records").upsert({ id, data: rec, updated_by: me.id, updated_at: (/* @__PURE__ */ new Date()).toISOString() })),
+      delete: async () => check(await sb.from("records").delete().eq("id", id))
+    };
+  }
+};
+async function start(user) {
+  try {
+    const res = await sb.from("profiles").select("*").eq("id", user.id).maybeSingle();
+    if (res.error) throw res.error;
+    if (!res.data || !res.data.active) {
+      await sb.auth.signOut();
+      return showLogin("This account has no access. Ask your admin.");
+    }
+    me = res.data;
+    data = await fetchRecords();
+    if (me.role === "admin") await loadUsers();
+    db = store;
+    ready = true;
+    document.getElementById("nav").hidden = false;
+    channel = sb.channel("records").on("postgres_changes", { event: "*", schema: "public", table: "records" }, refresh).subscribe();
+    render();
+  } catch (e) {
+    fail("Could not load your clinic: " + e.message);
+  }
+}
+async function loadUsers() {
+  const res = await sb.from("profiles").select("*").order("username");
+  if (res.error) throw res.error;
+  users = res.data;
+}
+function usersSection() {
+  return '<div class="row"><h2 class="grow">Logins</h2><button data-act="userNew">Add user</button></div><div class="list">' + users.map((u) => '<button class="item" data-act="userEdit" data-id="' + esc(u.id) + '"><span class="m">' + esc(u.username) + '<span class="sub">' + esc(u.role) + '</span></span><span class="pill ' + (u.active ? 'ok">Active' : 'bad">Off') + "</span></button>").join("") + "</div>";
+}
+async function adminCall(body) {
+  const res = await sb.functions.invoke("admin-users", { body });
+  if (res.error) {
+    let message = res.error.message;
+    try {
+      message = (await res.error.context.json()).error || message;
+    } catch (e) {
+    }
+    err(message);
+    return false;
+  }
+  await loadUsers();
+  close();
+  render();
+  return true;
+}
+const newPassword = (label) => field("up", label, "", "password", 'autocomplete="new-password"');
+Object.assign(acts, {
+  userNew: () => sheet(
+    "Add user",
+    field("un", "Username", "", "text", 'autocapitalize="none" autocorrect="off"') + newPassword("Password (10 characters or more)") + select("ur", "Role", [["staff", "Staff"], ["admin", "Admin"]], "staff"),
+    save("userCreate", "", "Create")
+  ),
+  userCreate: async () => {
+    if (await adminCall({ action: "create", username: val("un"), password: document.getElementById("up").value, role: val("ur") })) toast("User created");
+  },
+  userEdit: (id) => {
+    const u = users.find((x) => x.id === id);
+    sheet(u.username, newPassword("Set a new password"), save("userPassword", id, "Save password") + (id === me.id ? "" : '<button class="danger" data-act="userToggle" data-id="' + esc(id) + '">' + (u.active ? "Turn off access" : "Turn on access") + "</button>"));
+  },
+  userPassword: async (id) => {
+    if (await adminCall({ action: "password", id, password: document.getElementById("up").value })) toast("Password changed");
+  },
+  userToggle: async (id) => {
+    const u = users.find((x) => x.id === id);
+    if (await adminCall({ action: "active", id, active: !u.active })) toast("Access updated");
+  },
+  myPassword: () => sheet("Change password", newPassword("New password (10 characters or more)"), save("myPasswordSave", "")),
+  myPasswordSave: async () => {
+    const p = document.getElementById("up").value;
+    if (p.length < 10) return err("Use at least 10 characters.");
+    const res = await sb.auth.updateUser({ password: p });
+    if (res.error) return err(res.error.message);
+    close();
+    toast("Password changed");
+  },
+  signOut: async () => {
+    await sb.auth.signOut();
+    showLogin();
+  }
+});
+(async () => {
+  try {
+    localStorage.removeItem("daybook");
+  } catch (e) {
+  }
+  const cfg = window.DAYBOOK_CONFIG;
+  if (!window.supabase) return fail("Could not load the login library. Check your connection and reload.");
+  if (!cfg || cfg.url.indexOf("https://") !== 0 || cfg.key.indexOf("PASTE") === 0) return fail("Setup needed: put your Supabase URL and publishable key in config.js.");
+  if (cfg.key.indexOf("sb_secret_") === 0) return fail("config.js holds a SECRET key. Remove it now and create a new one in Supabase.");
+  sb = window.supabase.createClient(cfg.url, cfg.key);
+  document.getElementById("nav").hidden = true;
+  const res = await sb.auth.getSession();
+  if (res.data.session) start(res.data.session.user);
+  else showLogin();
+})();
+</script>
+</body>
+</html>
