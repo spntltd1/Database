@@ -509,14 +509,9 @@ function usersSection() {
   return '<div class="row"><h2 class="grow">Logins</h2><button data-act="userNew">Add user</button></div><div class="list">' + users.map((u) => '<button class="item" data-act="userEdit" data-id="' + esc(u.id) + '"><span class="m">' + esc(u.username) + '<span class="sub">' + esc(u.role) + '</span></span><span class="pill ' + (u.active ? 'ok">Active' : 'bad">Off') + "</span></button>").join("") + "</div>";
 }
 async function adminCall(body) {
-  const res = await sb.functions.invoke("admin-users", { body });
+  const res = await sb.rpc("admin_users", { p_action: body.action, p_id: body.id || null, p_username: body.username || null, p_password: body.password || null, p_role: body.role || "staff", p_active: body.active !== false });
   if (res.error) {
-    let message = res.error.message;
-    try {
-      message = (await res.error.context.json()).error || message;
-    } catch (e) {
-    }
-    err(message);
+    err(res.error.message);
     return false;
   }
   await loadUsers();
