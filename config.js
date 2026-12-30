@@ -3,5 +3,5 @@
 // NEVER paste a secret or service_role key here. This file is public.
 window.DAYBOOK_CONFIG = {
   url: "https://github.com/spntltd1/Database.git",
-  key: "PASTE_PUBLISHABLE_KEY"
+  key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEchOFT3SGYOfuE6zq04XRLnzmglzUOf+OSkh4VBu1sf"
 };
