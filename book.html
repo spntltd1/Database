@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Book an appointment</title>
+<style>
+:root{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}body{margin:0}[hidden]{display:none!important}
+/* Layout: one column, date strip + time ledger, fixed bottom tabs, bottom-sheet forms */
+:root{--bg:#f3f6f5;--card:#ffffff;--fg:#14231f;--mut:#5b6d68;--line:#d8e1de;--acc:#0b6e5f;--accfg:#ffffff;--soft:#e2efec;--warn:#9a5b00;--bad:#a8323e;--ok:#24703a;
+--f:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;--d:ui-rounded,"SF Pro Rounded",-apple-system,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1614;--card:#17221f;--fg:#e6efec;--mut:#9aaca7;--line:#2a3a36;--acc:#4cc2ab;--accfg:#05211c;--soft:#1d332e;--warn:#e3a84f;--bad:#f08a93;--ok:#7fcf91;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1614;--card:#17221f;--fg:#e6efec;--mut:#9aaca7;--line:#2a3a36;--acc:#4cc2ab;--accfg:#05211c;--soft:#1d332e;--warn:#e3a84f;--bad:#f08a93;--ok:#7fcf91;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:16px/1.4 var(--f);-webkit-tap-highlight-color:transparent}
+.wrap{max-width:680px;margin:0 auto;padding-left:16px;padding-right:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:8px 110px}
+claude-header{display:flex;align-items:center;gap:8px;height:36px}
+claude-header b{font-family:var(--d);flex:1;font-size:14px;color:var(--mut)}
+h1{font:700 28px/1.2 var(--d);margin:12px 0}
+h2{font:700 17px var(--d);margin:20px 0 8px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 14px;cursor:pointer}
+button.pri{background:var(--acc);color:var(--accfg);border-color:var(--acc);font-weight:600}
+button.danger{color:var(--bad)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+input,select,textarea{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px;min-width:0}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>.grow{flex:1;min-width:0}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.days button{padding:4px 0;min-height:56px;font-size:12px;line-height:1.3}
+.days button b{display:block;font-size:18px}
+.days button[aria-pressed=true]{background:var(--acc);color:var(--accfg);border-color:var(--acc)}
+.list{display:flex;flex-direction:column;gap:8px}
+.item{display:flex;gap:12px;text-align:left;width:100%;align-items:flex-start;padding:12px}
+.item .t{width:52px;flex:none;font-weight:700;font-variant-numeric:tabular-nums}
+.item .m{flex:1;min-width:0;overflow-wrap:anywhere}
+.sub{font-size:13px;color:var(--mut);display:block}
+.pill{font-size:12px;border-radius:99px;padding:2px 8px;background:var(--soft);white-space:nowrap;flex:none}
+.pill.ok{color:var(--ok)}.pill.warn{color:var(--warn)}.pill.bad{color:var(--bad)}
+.empty{border:1px dashed var(--line);border-radius:12px;padding:20px;text-align:center;color:var(--mut)}
+.stat{font:700 30px var(--d);font-variant-numeric:tabular-nums}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding:4px env(safe-area-inset-right,0px) calc(4px + env(safe-area-inset-bottom,0px)) env(safe-area-inset-left,0px);z-index:5}
+nav button{border:0;background:none;font-size:12px;color:var(--mut);padding:6px 0;min-height:50px}
+nav button[aria-current=page]{color:var(--acc);font-weight:700;background:var(--soft)}
+.scrim{position:fixed;top:0;right:0;bottom:0;left:0;background:#0008;display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.sheet{background:var(--card);width:100%;max-width:680px;max-height:88%;overflow:auto;border-radius:18px 18px 0 0;padding:16px max(16px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.sheet h2{margin-top:0}
+.err{color:var(--bad);margin:8px 0 0}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(80px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:99px;z-index:30;max-width:90%;text-align:center}
+.note{background:var(--soft);border-radius:10px;padding:10px 12px;font-size:14px;margin:8px 0}
+.check{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line)}
+.check b{width:22px;flex:none;color:var(--ok)}
+
+h3{font-size:15px;margin:16px 0 4px}
+.line{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)}
+.line b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.tick{display:flex;gap:10px;align-items:center;color:var(--fg);font-size:16px;min-height:44px;margin:4px 0}
+.tick input{width:22px;height:22px;min-height:0;flex:none}
+.hours{display:grid;grid-template-columns:70px 1fr 1fr;gap:6px;align-items:center}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:6px}
+.slots button[aria-pressed=true]{background:var(--acc);color:var(--accfg)}
+.receipt{white-space:pre-wrap;font:14px/1.5 ui-monospace,Menlo,monospace}
+a{color:var(--acc)}
+#printable{display:none}
+@media print{body>*{display:none!important}body>#printable{display:block!important;white-space:pre-wrap;color:#000;background:#fff;font:14px/1.6 monospace}body{background:#fff}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+</head>
+<body>
+<div class="wrap"><main id="view"><div class="empty">Loading…</div></main></div>
+<script>
+var $ = (s) => document.querySelector(s);
+var esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+var sb, info, slot = null, seq = 0;
+var opts = (list) => list.map((r) => '<option value="' + esc(r.id) + '">' + esc(r.label) + "</option>").join("");
+function staffOptions() {
+  const v = $("#v").value;
+  $("#s").innerHTML = opts(info.staff.filter((s) => !s.services || s.services.indexOf(v) > -1).map((s) => ({ id: s.id, label: s.name + (s.role ? ", " + s.role : "") })));
+}
+async function slots() {
+  const mine = ++seq;
+  slot = null;
+  const box = $("#times");
+  if (!$("#d").value || !$("#s").value) {
+    box.innerHTML = '<p class="sub">No times available.</p>';
+    return;
+  }
+  box.innerHTML = '<p class="sub">Finding times\u2026</p>';
+  const r = await sb.rpc("public_slots", { p_service: $("#v").value, p_staff: $("#s").value, p_date: $("#d").value });
+  if (mine !== seq) return;
+  box.innerHTML = r.error ? '<p class="err">Could not load times.</p>' : r.data && r.data.length ? '<div class="slots">' + r.data.map((t) => '<button type="button" data-t="' + esc(t) + '" aria-pressed="false">' + esc(t) + "</button>").join("") + "</div>" : '<p class="sub">No open times that day. Try another date.</p>';
+}
+(async () => {
+  const view = $("#view"), cfg = window.DAYBOOK_CONFIG;
+  if (!window.supabase || !cfg) {
+    view.textContent = "Booking could not load. Please reload.";
+    return;
+  }
+  sb = window.supabase.createClient(cfg.url, cfg.key, { auth: { persistSession: false, storageKey: "booking" } });
+  const r = await sb.rpc("public_booking_info");
+  info = r.data;
+  if (r.error || !info || !info.online || !info.staff.length || !info.services.length) {
+    view.innerHTML = '<div class="empty">Online booking is not available right now. Please contact the clinic.</div>';
+    return;
+  }
+  document.title = "Book \xB7 " + info.name;
+  view.innerHTML = "<h1>" + esc(info.name) + '</h1><p class="sub">' + esc(info.address || "") + '</p><form id="f"><label for="v">Service</label><select id="v">' + opts(info.services.map((v) => ({ id: v.id, label: v.name + " \xB7 " + v.duration + " min \xB7 $" + (v.price / 100).toFixed(2) }))) + '</select><label for="s">Practitioner</label><select id="s"></select><label for="d">Date</label><input id="d" type="date" min="' + esc(info.today) + '" value="' + esc(info.today) + '"><h2>Time</h2><div id="times"></div><label for="n">Full name</label><input id="n" autocomplete="name" required maxlength="80"><label for="p">Phone</label><input id="p" type="tel" autocomplete="tel" required maxlength="20"><label for="e">Email</label><input id="e" type="email" autocomplete="email" required maxlength="120"><p class="sub">The clinic will use these details to confirm your visit. Do not enter health information.</p><p class="err" id="msg" role="alert"></p><button class="pri" style="width:100%">Request appointment</button></form>';
+  staffOptions();
+  slots();
+  $("#v").addEventListener("change", () => {
+    staffOptions();
+    slots();
+  });
+  $("#s").addEventListener("change", slots);
+  $("#d").addEventListener("change", slots);
+  $("#times").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-t]");
+    if (!b) return;
+    slot = b.dataset.t;
+    document.querySelectorAll("[data-t]").forEach((x) => x.setAttribute("aria-pressed", x === b));
+  });
+  $("#f").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const msg = $("#msg"), go = $("#f button.pri");
+    if (!slot) {
+      msg.textContent = "Choose a time.";
+      return;
+    }
+    go.disabled = true;
+    msg.textContent = "";
+    const res = await sb.rpc("public_book", { p_service: $("#v").value, p_staff: $("#s").value, p_date: $("#d").value, p_time: slot, p_name: $("#n").value, p_phone: $("#p").value, p_email: $("#e").value });
+    if (res.error) {
+      msg.textContent = res.error.message;
+      go.disabled = false;
+      slots();
+      return;
+    }
+    view.innerHTML = "<h1>Request sent</h1><p>" + esc($("#d").value) + " at " + esc(slot) + ".</p><p>This is not confirmed yet. The clinic will contact you.</p>";
+  });
+})();
+</script>
+</body>
+</html>
