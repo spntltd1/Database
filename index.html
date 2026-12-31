@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Clinic Daybook</title>
-<meta name="claude:search" content="A phone-first clinic management app for testing: book appointments, keep patient notes, send invoices to paid, and manage staff and services. Works with made-up sample data on iPhone and iPad.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 :root{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}body{margin:0}[hidden]{display:none!important}
@@ -43,7 +42,7 @@ label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 .pill.ok{color:var(--ok)}.pill.warn{color:var(--warn)}.pill.bad{color:var(--bad)}
 .empty{border:1px dashed var(--line);border-radius:12px;padding:20px;text-align:center;color:var(--mut)}
 .stat{font:700 30px var(--d);font-variant-numeric:tabular-nums}
-nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding:4px env(safe-area-inset-right,0px) calc(4px + env(safe-area-inset-bottom,0px)) env(safe-area-inset-left,0px);z-index:5}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding:4px env(safe-area-inset-right,0px) calc(4px + env(safe-area-inset-bottom,0px)) env(safe-area-inset-left,0px);z-index:5}
 nav button{border:0;background:none;font-size:12px;color:var(--mut);padding:6px 0;min-height:50px}
 nav button[aria-current=page]{color:var(--acc);font-weight:700;background:var(--soft)}
 .scrim{position:fixed;top:0;right:0;bottom:0;left:0;background:#0008;display:flex;align-items:flex-end;justify-content:center;z-index:20}
@@ -121,37 +120,7 @@ function write(id, rec) {
   }).catch(() => status("A change did not save. Check your connection, then make the change again."));
 }
 const put = (r) => write(r.id, r);
-function mark(step) {
-  const t = get("meta_tests") || { id: "meta_tests", kind: "meta", done: {} };
-  if (t.done[step]) return;
-  put({ ...t, done: { ...t.done, [step]: true } });
-}
-function sample() {
-  const t = iso(/* @__PURE__ */ new Date());
-  const rows = [
-    { id: "st_1", kind: "staff", name: "Alex Tremblay", role: "Physiotherapist" },
-    { id: "st_2", kind: "staff", name: "Sam Okafor", role: "Massage therapist" },
-    { id: "sv_1", kind: "service", name: "Initial assessment", duration: 60, price: 12e3 },
-    { id: "sv_2", kind: "service", name: "Follow-up visit", duration: 30, price: 8e3 },
-    { id: "sv_3", kind: "service", name: "Massage therapy", duration: 60, price: 11e3 },
-    { id: "pt_1", kind: "patient", name: "Test Patient Maple", phone: "555-0101", email: "maple@example.com", notes: [{ date: addDays(t, -7), text: "Sample note: right shoulder stiffness. Home exercises given." }] },
-    { id: "pt_2", kind: "patient", name: "Test Patient Birch", phone: "555-0102", email: "birch@example.com", notes: [] },
-    { id: "pt_3", kind: "patient", name: "Test Patient Cedar", phone: "555-0103", email: "", notes: [] }
-  ];
-  const a = (id, pt, st, sv, d, time, s) => {
-    const v = rows.find((r) => r.id === sv);
-    rows.push({ id, kind: "appt", patient: pt, staff: st, service: sv, date: d, time, duration: v.duration, price: v.price, status: s || "Booked" });
-  };
-  a("ap_1", "pt_1", "st_1", "sv_2", t, "09:00", "Arrived");
-  a("ap_2", "pt_2", "st_2", "sv_3", t, "10:30");
-  a("ap_3", "pt_3", "st_1", "sv_1", t, "13:00");
-  a("ap_4", "pt_1", "st_2", "sv_3", addDays(t, 1), "11:00");
-  rows.push({ id: "in_1", kind: "invoice", number: 1001, patient: "pt_2", desc: "Follow-up visit", amount: 8e3, date: addDays(t, -3), paid: false });
-  rows.forEach(put);
-  day = t;
-  toast("Sample clinic loaded");
-}
-const TABS = [["schedule", "Schedule"], ["patients", "Patients"], ["billing", "Billing"], ["clinic", "Clinic"], ["test", "Test"]];
+const TABS = [["schedule", "Schedule"], ["patients", "Patients"], ["billing", "Billing"], ["clinic", "Clinic"]];
 const pillFor = (s) => '<span class="pill '.concat(s === "Done" ? "ok" : s === "Cancelled" || s === "No-show" ? "bad" : s === "Arrived" ? "warn" : "", '">').concat(esc(s), "</span>");
 function apptRow(a, withDate) {
   var _a;
@@ -176,26 +145,20 @@ const views = {
   },
   billing() {
     const inv = all("invoice").sort((a, b) => b.number - a.number), owing = inv.filter((i) => !i.paid).reduce((s, i) => s + i.amount, 0), got = inv.filter((i) => i.paid).reduce((s, i) => s + i.amount, 0);
-    return '<h1>Billing</h1><div class="row"><div class="grow"><span class="sub">Outstanding</span><span class="stat">'.concat(money(owing), '</span></div><div class="grow"><span class="sub">Collected</span><span class="stat">').concat(money(got), '</span></div></div>\n  <h2>Invoices</h2><div class="list">').concat(inv.map((i) => '<button class="item" data-act="invoice" data-id="'.concat(esc(i.id), '"><span class="m">#').concat(i.number, " ").concat(esc(pname(i.patient)), '<span class="sub">').concat(esc(i.desc), " \xB7 ").concat(esc(fmtDay(i.date, { month: "short", day: "numeric" })), " \xB7 ").concat(money(i.amount), '</span></span><span class="pill ').concat(i.paid ? "ok" : "warn", '">').concat(i.paid ? "Paid" : "Unpaid", "</span></button>")).join("") || '<div class="empty">Invoices appear here when you finish an appointment.</div>', '</div>\n  <p class="sub">Amounts are before tax. No real payments are taken.</p>');
+    return '<h1>Billing</h1><div class="row"><div class="grow"><span class="sub">Outstanding</span><span class="stat">'.concat(money(owing), '</span></div><div class="grow"><span class="sub">Collected</span><span class="stat">').concat(money(got), '</span></div></div>\n  <h2>Invoices</h2><div class="list">').concat(inv.map((i) => '<button class="item" data-act="invoice" data-id="'.concat(esc(i.id), '"><span class="m">#').concat(i.number, " ").concat(esc(pname(i.patient)), '<span class="sub">').concat(esc(i.desc), " \xB7 ").concat(esc(fmtDay(i.date, { month: "short", day: "numeric" })), " \xB7 ").concat(money(i.amount), '</span></span><span class="pill ').concat(i.paid ? "ok" : "warn", '">').concat(i.paid ? "Paid" : "Unpaid", "</span></button>")).join("") || '<div class="empty">Invoices appear here when you finish an appointment.</div>', '</div>\n  <p class="sub">Amounts are before tax. Payments are recorded here, not charged.</p>');
   },
   clinic() {
     const sec = (title, kind, act, line) => '<div class="row"><h2 class="grow">'.concat(title, '</h2><button data-act="').concat(act, '">Add</button></div><div class="list">').concat(all(kind).sort((a, b) => a.name.localeCompare(b.name)).map((r) => '<button class="item" data-act="'.concat(act, '" data-id="').concat(esc(r.id), '"><span class="m">').concat(esc(r.name), '<span class="sub">').concat(esc(line(r)), "</span></span></button>")).join("") || '<div class="empty">None yet.</div>', "</div>");
-    return "<h1>Clinic</h1>".concat(sec("Staff", "staff", "staffForm", (r) => r.role)).concat(sec("Services", "service", "serviceForm", (r) => r.duration + " min \xB7 " + money(r.price)), "\n  ").concat(me && me.role === "admin" ? usersSection() : "", '<h2>My account</h2><p class="sub">Signed in as ').concat(esc(me ? me.username : ""), '</p><div class="row"><button data-act="myPassword">Change password</button><button data-act="signOut">Sign out</button></div><h2>Test data</h2><div class="row"><button data-act="sample">Load sample clinic</button>').concat(me && me.role === "admin" ? '<button class="danger" data-act="wipe">Erase everything</button>' : "", "</div>");
+    return "<h1>Clinic</h1>".concat(sec("Staff", "staff", "staffForm", (r) => r.role)).concat(sec("Services", "service", "serviceForm", (r) => r.duration + " min \xB7 " + money(r.price)), "\n  ").concat(me && me.role === "admin" ? usersSection() : "", '<h2>My account</h2><p class="sub">Signed in as ').concat(esc(me ? me.username : ""), '</p><div class="row"><button data-act="myPassword">Change password</button><button data-act="signOut">Sign out</button></div>');
   },
-  test() {
-    var _a;
-    const done = ((_a = get("meta_tests")) == null ? void 0 : _a.done) || {};
-    const steps = [["book", "Book an appointment (Schedule, then Book)"], ["clash", "Try to double-book one practitioner at the same time"], ["patient", "Add a patient"], ["note", "Add a chart note to a patient"], ["invoice", "Finish an appointment and create its invoice"], ["paid", "Mark an invoice paid"], ["service", "Add or edit a service"], ["reload", "Close this page, reopen it, and find your changes still there"]];
-    const n = steps.filter((s) => done[s[0]]).length;
-    return "<h1>Test run</h1><p>".concat(n, " of ").concat(steps.length, " checked. Steps tick themselves as you do them.</p>\n  ").concat(steps.map(([k, t]) => '<div class="check"><b>'.concat(done[k] ? "\u2713" : "\u25CB", '</b><span class="grow">').concat(t).concat(k === "reload" && !done[k] ? '<br><button data-act="confirmReload">My changes were still there</button>' : "", "</span></div>")).join(""), '\n  <div class="row" style="margin-top:12px"><button data-act="resetTests">Start the checklist over</button></div>');
-  }
+
 };
 function render() {
   var _a;
   $("#nav").innerHTML = TABS.map(([k, l]) => '<button data-act="tab" data-id="'.concat(k, '" ').concat(k === tab ? 'aria-current="page"' : "", ">").concat(l, "</button>")).join("");
   if (!ready) return;
   const focus = ((_a = document.activeElement) == null ? void 0 : _a.id) === "q";
-  const setup = !all("staff").length && !all("patient").length && tab !== "test" ? '<div class="empty" style="margin-bottom:12px"><p>Your clinic is empty. Start with made-up patients, staff and services.</p><button class="pri" data-act="sample">Load sample clinic</button></div>' : "";
+  const setup = !all("staff").length && !all("service").length && tab !== "clinic" ? '<div class="empty" style="margin-bottom:12px"><p>Welcome. Add your staff and services to start booking.</p><button class="pri" data-act="tab" data-id="clinic">Set up clinic</button></div>' : "";
   $("#view").innerHTML = setup + views[tab]();
   if (focus) {
     const q = $("#q");
@@ -250,12 +213,10 @@ function saveAppt(id) {
   const clash = r.status !== "Cancelled" && all("appt").find((o) => o.id !== r.id && o.status !== "Cancelled" && (o.staff === r.staff || o.patient === r.patient) && overlaps(r, o));
   if (clash) {
     err("".concat(pname(clash.staff === r.staff ? r.staff : r.patient), " is already booked at ").concat(clash.time, ". Choose another time."));
-    mark("clash");
     return null;
   }
   put(r);
   day = r.date;
-  mark("book");
   return r;
 }
 function patientSheet(id) {
@@ -308,7 +269,7 @@ const acts = {
     render();
   },
   close,
-  sample: () => sample(),
+
   newAppt: () => apptForm(),
   appt: (id) => apptForm(id),
   saveAppt: (id) => {
@@ -324,7 +285,6 @@ const acts = {
     put({ ...r, status: "Done" });
     const num = Math.max(1e3, ...all("invoice").map((i) => i.number)) + 1;
     put({ id: uid("in"), kind: "invoice", number: num, appt: r.id, patient: r.patient, desc: ((_a = get(r.service)) == null ? void 0 : _a.name) || "Service", amount: r.price, date: r.date, paid: false });
-    mark("invoice");
     close();
     toast("Invoice #" + num + " created");
   },
@@ -334,7 +294,7 @@ const acts = {
     var _a;
     if (!val("pn")) return err("Enter the patient\u2019s name.");
     put({ id: id || uid("pt"), kind: "patient", name: val("pn"), phone: val("pp"), email: val("pe"), notes: ((_a = get(id)) == null ? void 0 : _a.notes) || [] });
-    if (!id) mark("patient");
+    
     close();
     toast("Patient saved");
   },
@@ -343,13 +303,11 @@ const acts = {
     if (!t) return err("Type a note first.");
     const p = get(id);
     put({ ...p, notes: [...p.notes || [], { date: iso(/* @__PURE__ */ new Date()), text: t }] });
-    mark("note");
     patientSheet(id);
   },
   invoice: (id) => invoiceSheet(id),
   pay: (id) => {
     put({ ...get(id), paid: true, method: val("pm") });
-    mark("paid");
     close();
     toast("Marked paid");
   },
@@ -368,7 +326,6 @@ const acts = {
     const d = Math.round(+val("vd")), p = Math.round(+val("vp") * 100);
     if (!val("vn") || !(d > 0) || val("vp") === "" || !(p >= 0)) return err("Enter a name, a length in minutes and a price.");
     put({ id: id || uid("sv"), kind: "service", name: val("vn"), duration: d, price: p });
-    mark("service");
     close();
   },
   del: (id, btn) => {
@@ -379,13 +336,6 @@ const acts = {
     close();
     toast("Deleted");
   },
-  wipe: (_, btn) => {
-    if (!arm(btn, "Tap again to erase all")) return;
-    Object.keys(data).forEach((k) => write(k, null));
-    toast("Erased");
-  },
-  confirmReload: () => mark("reload"),
-  resetTests: () => write("meta_tests", null)
 };
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-act]");
